@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -35,8 +37,45 @@ test('secret scanning gates builds before dependencies are installed', () => {
 	assert.equal(checkout.with['persist-credentials'], false);
 	assert.equal(run['continue-on-error'], undefined);
 	assert.match(run.env.GITLEAKS_IMAGE, /^ghcr\.io\/gitleaks\/gitleaks@sha256:[a-f0-9]{64}$/);
-	assert.match(run.run, /git --no-banner --redact=100/);
+	assert.match(run.run, /git --no-banner --redact=100.*--log-level=debug/);
+	assert.match(run.run, /command aborted\|failed to scan Git repository\|stderr is not empty/);
+	assert.ok(run.run.includes("Gitleaks did not finish scanning Git history."));
 	assert.match(run.run, /dir --no-banner --redact=100/);
+});
+
+test('a zero-exit history scan only passes when Git finished scanning commits', () => {
+	const { run } = step(workflow('secret-scan.yml').jobs.scan, 'Scan Git history and checked-out files');
+	const directory = mkdtempSync(path.join(tmpdir(), 'secret-scan-'));
+	try {
+		writeFileSync(path.join(directory, 'docker'), `#!/bin/sh
+for argument do
+  case "$argument" in
+    git) printf '%s\\n' "$HISTORY_LOG"; exit 0 ;;
+    dir) printf '%s\\n' 'snapshot scanned'; exit 0 ;;
+  esac
+done
+`, { mode: 0o700 });
+		const execute = (historyLog) => spawnSync('bash', ['-eo', 'pipefail', '-c', run], {
+			encoding: 'utf8',
+			env: {
+				...process.env,
+				PATH: directory + path.delimiter + process.env.PATH,
+				HISTORY_LOG: historyLog,
+				GITHUB_WORKSPACE: repo
+			}
+		});
+		const complete = execute('INF 4 commits scanned.\nINF no leaks found');
+		assert.equal(complete.status, 0, complete.stderr);
+		assert.match(complete.stdout, /snapshot scanned/);
+		for (const outcome of ['DBG command aborted error="signal: bus error"\nINF 1 commits scanned.', 'INF 0 commits scanned.']) {
+			const incomplete = execute(outcome);
+			assert.equal(incomplete.status, 1);
+			assert.match(incomplete.stderr, /did not finish scanning Git history/);
+			assert.doesNotMatch(incomplete.stdout, /snapshot scanned/);
+		}
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
 });
 
 test('production npm and Trivy scans fail closed while keeping evidence uploads', () => {
