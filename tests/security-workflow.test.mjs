@@ -201,6 +201,10 @@ test('coverage artifacts cannot overwrite one another or silently omit a failing
 });
 
 test('Sonar fails closed on missing coverage and waits for the server quality gate', () => {
+	assert.equal(
+		workflow('unit-tests.yml').jobs.sonar.if,
+		"${{ inputs.coverage == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}"
+	);
 	const job = workflow('sonar.yml').jobs['build-and-sonar'];
 	assert.equal(step(job, 'Checkout').with?.['fetch-depth'], 0);
 	assert.equal(step(job, 'Download combined LCOV artifact')['continue-on-error'], undefined);

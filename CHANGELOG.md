@@ -3,6 +3,7 @@
 ## Unreleased
 
 - CI scans Git history and checked-out files for secrets before builds. It stops if Gitleaks finds a secret or cannot finish reading Git history.
+- Require the SonarCloud quality gate on pull requests and main. Feature-branch pushes still run the backend tests and collect coverage.
 
 ## 0.1.0 (2026-11-30)
 
