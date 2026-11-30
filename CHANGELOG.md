@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI scans Git history and checked-out files for secrets before builds. It stops if Gitleaks finds a secret or cannot finish reading Git history.
+
 ## 0.1.0 (2026-11-30)
 
 - Replaced Socket.IO with the Go WebSocket relay for live chat.
