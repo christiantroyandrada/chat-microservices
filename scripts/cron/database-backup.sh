@@ -3,6 +3,7 @@
 # Runs daily at 2 AM
 
 set -eo pipefail
+umask 077
 
 BACKUP_DIR="/opt/chat-app/backups/postgres"
 LOG_FILE="/var/log/chat-app/backup.log"
