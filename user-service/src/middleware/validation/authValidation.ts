@@ -1,6 +1,12 @@
-import { body, ValidationChain } from 'express-validator'
+import { body, header, ValidationChain } from 'express-validator'
+
+// Session creation requires JSON so cross-origin browser requests require CORS preflight.
+const jsonBody = header('content-type')
+  .custom((_value, { req }) => req.is('application/json') === 'application/json')
+  .withMessage('Content-Type must be application/json')
 
 export const registrationValidation: ValidationChain[] = [
+  jsonBody,
   // Validate username (forum-style handle). No spaces allowed; allow letters, numbers, underscores and hyphens.
   body('username')
     .trim()
@@ -31,6 +37,7 @@ export const registrationValidation: ValidationChain[] = [
 ]
 
 export const loginValidation: ValidationChain[] = [
+  jsonBody,
   body('email')
     .trim()
     .notEmpty()
