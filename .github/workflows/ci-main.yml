@@ -20,7 +20,11 @@ env:
   IMAGE_RELAY: ghcr.io/${{ github.repository_owner }}/chat-websocket
 
 jobs:
+  secret-scan:
+    uses: ./.github/workflows/secret-scan.yml
+
   relay-tests:
+    needs: secret-scan
     name: Go relay tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -39,6 +43,7 @@ jobs:
           go vet ./...
 
   build:
+    needs: secret-scan
     name: Build & Audit — ${{ matrix.service }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -101,7 +101,8 @@ jobs:
           if-no-files-found: error
 
   sonar:
-    if: ${{ inputs.coverage == 'true' }}
+    # SonarCloud exposes quality gates for pull requests and the main branch.
+    if: ${{ inputs.coverage == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
     name: SonarCloud Scan (reusable)
     needs: merge-and-upload
     uses: ./.github/workflows/sonar.yml

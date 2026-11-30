@@ -1,4 +1,6 @@
-export {}
+import { randomBytes } from 'node:crypto'
+
+const mockJwtSecret = randomBytes(32).toString('hex')
 
 const order: string[] = []
 const signals = new Map<string, (...args: unknown[]) => unknown>()
@@ -10,7 +12,7 @@ const mockDatabase = { isInitialized: true, destroy: jest.fn(async () => { order
 const mockConnectDB = jest.fn(async () => { order.push('database-start') })
 jest.mock('../../src/database', () => ({ connectDB: mockConnectDB }))
 jest.mock('../../src/database/connection', () => ({ AppDataSource: mockDatabase }))
-jest.mock('../../src/config/config', () => ({ __esModule: true, default: { PORT: 0, JWT_SECRET: 'fixture-secret-at-least-32-characters' } }))
+jest.mock('../../src/config/config', () => ({ __esModule: true, default: { PORT: 0, JWT_SECRET: mockJwtSecret } }))
 jest.mock('../../src/services/RabbitMQService', () => ({ rabbitMQService: mockBroker }))
 jest.mock('../../src/routes/userServiceRouter', () => ({ __esModule: true, default: require('express').Router() }))
 jest.mock('../../src/utils/logger', () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }))
@@ -21,7 +23,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   order.length = 0
   signals.clear()
-  Object.assign(process.env, { JWT_SECRET: 'fixture-secret-at-least-32-characters', DATABASE_URL: 'fixture-only', PORT: '0', MESSAGE_BROKER_URL: 'fixture-only' })
+  Object.assign(process.env, { JWT_SECRET: mockJwtSecret, DATABASE_URL: 'fixture-only', PORT: '0', MESSAGE_BROKER_URL: 'fixture-only' })
   jest.spyOn(process, 'on').mockImplementation((event, listener) => { signals.set(String(event), listener); return process })
   jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
   jest.spyOn(require('express').application, 'get').mockImplementation(function (this: any, path: string, ...handlers: any[]) {
@@ -146,7 +148,7 @@ test('passes valid relay and cookie requests through authenticated middleware wi
   const jwt = require('jsonwebtoken')
   const req = {
     get: () => process.env.GO_WS_SESSION_KEY,
-    cookies: { jwt: jwt.sign({ id: 'fixture-user' }, 'fixture-secret-at-least-32-characters') },
+    cookies: { jwt: jwt.sign({ id: 'fixture-user' }, mockJwtSecret) },
     headers: {},
   }
   const res = { sendStatus: jest.fn(), set: jest.fn() }

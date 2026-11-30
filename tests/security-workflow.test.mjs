@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -16,6 +18,65 @@ function step(job, name) {
 	assert.ok(found, `missing ${name} step`);
 	return found;
 }
+
+test('secret scanning gates builds before dependencies are installed', () => {
+	for (const [file, job] of [
+		['ci-main.yml', 'build'],
+		['ci-main.yml', 'relay-tests'],
+		['ci-feature.yml', 'build']
+	]) {
+		const jobs = workflow(file).jobs;
+		assert.equal(jobs['secret-scan'].uses, './.github/workflows/secret-scan.yml');
+		assert.equal(jobs[job].needs, 'secret-scan');
+	}
+	const scan = workflow('secret-scan.yml');
+	assert.deepEqual(scan.permissions, { contents: 'read' });
+	const checkout = step(scan.jobs.scan, 'Checkout complete history');
+	const run = step(scan.jobs.scan, 'Scan Git history and checked-out files');
+	assert.equal(checkout.with['fetch-depth'], 0);
+	assert.equal(checkout.with['persist-credentials'], false);
+	assert.equal(run['continue-on-error'], undefined);
+	assert.match(run.env.GITLEAKS_IMAGE, /^ghcr\.io\/gitleaks\/gitleaks@sha256:[a-f0-9]{64}$/);
+	assert.match(run.run, /git --no-banner --redact=100.*--log-level=debug/);
+	assert.match(run.run, /command aborted\|failed to scan Git repository\|stderr is not empty/);
+	assert.ok(run.run.includes("Gitleaks did not finish scanning Git history."));
+	assert.match(run.run, /dir --no-banner --redact=100/);
+});
+
+test('a zero-exit history scan only passes when Git finished scanning commits', () => {
+	const { run } = step(workflow('secret-scan.yml').jobs.scan, 'Scan Git history and checked-out files');
+	const directory = mkdtempSync(path.join(tmpdir(), 'secret-scan-'));
+	try {
+		writeFileSync(path.join(directory, 'docker'), `#!/bin/sh
+for argument do
+  case "$argument" in
+    git) printf '%s\\n' "$HISTORY_LOG"; exit 0 ;;
+    dir) printf '%s\\n' 'snapshot scanned'; exit 0 ;;
+  esac
+done
+`, { mode: 0o700 });
+		const execute = (historyLog) => spawnSync('bash', ['-eo', 'pipefail', '-c', run], {
+			encoding: 'utf8',
+			env: {
+				...process.env,
+				PATH: directory + path.delimiter + process.env.PATH,
+				HISTORY_LOG: historyLog,
+				GITHUB_WORKSPACE: repo
+			}
+		});
+		const complete = execute('INF 4 commits scanned.\nINF no leaks found');
+		assert.equal(complete.status, 0, complete.stderr);
+		assert.match(complete.stdout, /snapshot scanned/);
+		for (const outcome of ['DBG command aborted error="signal: bus error"\nINF 1 commits scanned.', 'INF 0 commits scanned.']) {
+			const incomplete = execute(outcome);
+			assert.equal(incomplete.status, 1);
+			assert.match(incomplete.stderr, /did not finish scanning Git history/);
+			assert.doesNotMatch(incomplete.stdout, /snapshot scanned/);
+		}
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+});
 
 test('production npm and Trivy scans fail closed while keeping evidence uploads', () => {
 	const securityAudit = workflow('security-audit.yml');
@@ -140,6 +201,10 @@ test('coverage artifacts cannot overwrite one another or silently omit a failing
 });
 
 test('Sonar fails closed on missing coverage and waits for the server quality gate', () => {
+	assert.equal(
+		workflow('unit-tests.yml').jobs.sonar.if,
+		"${{ inputs.coverage == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}"
+	);
 	const job = workflow('sonar.yml').jobs['build-and-sonar'];
 	assert.equal(step(job, 'Checkout').with?.['fetch-depth'], 0);
 	assert.equal(step(job, 'Download combined LCOV artifact')['continue-on-error'], undefined);
