@@ -17,6 +17,28 @@ function step(job, name) {
 	return found;
 }
 
+test('secret scanning gates builds before dependencies are installed', () => {
+	for (const [file, job] of [
+		['ci-main.yml', 'build'],
+		['ci-main.yml', 'relay-tests'],
+		['ci-feature.yml', 'build']
+	]) {
+		const jobs = workflow(file).jobs;
+		assert.equal(jobs['secret-scan'].uses, './.github/workflows/secret-scan.yml');
+		assert.equal(jobs[job].needs, 'secret-scan');
+	}
+	const scan = workflow('secret-scan.yml');
+	assert.deepEqual(scan.permissions, { contents: 'read' });
+	const checkout = step(scan.jobs.scan, 'Checkout complete history');
+	const run = step(scan.jobs.scan, 'Scan Git history and checked-out files');
+	assert.equal(checkout.with['fetch-depth'], 0);
+	assert.equal(checkout.with['persist-credentials'], false);
+	assert.equal(run['continue-on-error'], undefined);
+	assert.match(run.env.GITLEAKS_IMAGE, /^ghcr\.io\/gitleaks\/gitleaks@sha256:[a-f0-9]{64}$/);
+	assert.match(run.run, /git --no-banner --redact=100/);
+	assert.match(run.run, /dir --no-banner --redact=100/);
+});
+
 test('production npm and Trivy scans fail closed while keeping evidence uploads', () => {
 	const securityAudit = workflow('security-audit.yml');
 	const npmAudit = step(securityAudit.jobs['npm-audit'], 'Run npm audit');
