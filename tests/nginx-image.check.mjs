@@ -51,6 +51,7 @@ test('gateway remains non-root with development, production TLS and read-only sh
 			assert.equal(docker('exec', id, 'id', '-u'), '1001');
 			if (fixture.name === 'development') {
 				docker('exec', id, 'apk', 'info', '--exists', 'nginx=1.30.8-r1');
+				docker('exec', id, 'apk', 'info', '--exists', 'busybox=1.37.0-r32', 'busybox-binsh=1.37.0-r32', 'ssl_client=1.37.0-r32');
 				docker('exec', id, 'apk', 'info', '--exists', 'zlib=1.4-r0');
 			docker('exec', id, 'apk', 'info', '--exists', 'musl=1.2.6-r3', 'musl-utils=1.2.6-r3');
 				docker('exec', id, 'sh', '-c', tcpProbe);
