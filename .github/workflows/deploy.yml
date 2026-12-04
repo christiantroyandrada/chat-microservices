@@ -61,6 +61,26 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Validate release input
+        shell: bash
+        env:
+          USER_DIGEST: ${{ inputs.user_digest }}
+          CHAT_DIGEST: ${{ inputs.chat_digest }}
+          NOTIFICATION_DIGEST: ${{ inputs.notification_digest }}
+          NGINX_DIGEST: ${{ inputs.nginx_digest }}
+          RELAY_DIGEST: ${{ inputs.relay_digest }}
+        run: |
+          for digest in "$USER_DIGEST" "$CHAT_DIGEST" "$NOTIFICATION_DIGEST" "$NGINX_DIGEST" "$RELAY_DIGEST"; do
+            if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "digest must be sha256:<64 lowercase hex>" >&2
+              exit 1
+            fi
+          done
+
+      - name: Verify migration policy
+        run: node scripts/verify-migration-policy.mjs
 
       - name: Fetch secrets from Infisical
         uses: Infisical/secrets-action@77ab1f4ccd183a543cb5b42435fbd181189f4995 # v1.0.16
@@ -71,24 +91,6 @@ jobs:
           project-slug: ${{ secrets.INFISCAL_PROJECT_SLUG }}
           env-slug: prod
           secret-path: /
-
-      - name: Validate release input
-        env:
-          USER_DIGEST: ${{ inputs.user_digest }}
-          CHAT_DIGEST: ${{ inputs.chat_digest }}
-          NOTIFICATION_DIGEST: ${{ inputs.notification_digest }}
-          NGINX_DIGEST: ${{ inputs.nginx_digest }}
-          RELAY_DIGEST: ${{ inputs.relay_digest }}
-        run: |
-          for d in "$USER_DIGEST" "$CHAT_DIGEST" "$NOTIFICATION_DIGEST" "$NGINX_DIGEST" "$RELAY_DIGEST"; do
-            if ! echo "$d" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
-              echo "digest must be sha256:<64 lowercase hex>" >&2
-              exit 1
-            fi
-          done
-
-      - name: Verify migration policy
-        run: node scripts/verify-migration-policy.mjs
 
       - name: Deploy owned backend release
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5

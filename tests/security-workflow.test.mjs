@@ -24,6 +24,37 @@ test('backend deployment verifies the VPS host key before sending credentials', 
 	assert.match(deploy.with.fingerprint ?? '', /^SHA256:[A-Za-z0-9+/]{43}$/);
 });
 
+test('backend deployment runs both local checks before fetching production secrets', () => {
+	const job = workflow('deploy.yml').jobs.deploy;
+	const position = (name) => job.steps.indexOf(step(job, name));
+	const fetch = position('Fetch secrets from Infisical');
+
+	assert.ok(position('Validate release input') < fetch);
+	assert.ok(position('Verify migration policy') < fetch);
+	assert.ok(fetch < position('Deploy owned backend release'));
+	assert.equal(step(job, 'Checkout release script').with['persist-credentials'], false);
+});
+
+test('backend release requires one exact SHA-256 digest for each image', () => {
+	const validate = step(workflow('deploy.yml').jobs.deploy, 'Validate release input');
+	const names = ['USER_DIGEST', 'CHAT_DIGEST', 'NOTIFICATION_DIGEST', 'NGINX_DIGEST', 'RELAY_DIGEST'];
+	const digest = 'sha256:' + 'a'.repeat(64);
+	const values = Object.fromEntries(names.map((name) => [name, digest]));
+	const run = (overrides) => spawnSync('bash', ['-e', '-c', validate.run], {
+		encoding: 'utf8',
+		env: { PATH: process.env.PATH, ...values, ...overrides },
+		timeout: 5000
+	});
+
+	const valid = run({});
+	assert.equal(valid.status, 0, valid.stderr);
+	for (const name of names) {
+		const result = run({ [name]: digest + '\nextra' });
+		assert.equal(result.status, 1, name);
+		assert.match(result.stderr, /digest must be sha256/, name);
+	}
+});
+
 test('backend release grants extra token permissions only to jobs that need them', () => {
 	const ci = workflow('ci-main.yml');
 	const audit = workflow('security-audit.yml');
