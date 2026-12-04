@@ -11,12 +11,14 @@ for (const scenario of ['valid', 'lookup-fails', 'malformed']) test(`digest refr
 		const script = join(directory, 'backend/scripts/cron/update-image-digests.sh');
 		mkdirSync(join(directory, 'backend/scripts/cron'), { recursive: true });
 		copyFileSync(resolve(import.meta.dirname, '../scripts/cron/update-image-digests.sh'), script);
-		const images = ['node:22-trixie-slim', 'gcr.io/distroless/nodejs22-debian13:nonroot'];
+		const dockerfile = (digest) =>
+			`FROM gcr.io/distroless/nodejs22-debian13:nonroot@${digest} AS runtime\n` +
+			`FROM node:22-trixie-slim@${digest} AS builder\nFROM runtime\n`;
 		const oldDigest = 'sha256:' + '0'.repeat(64);
 		const newDigest = 'sha256:' + '1'.repeat(64);
 		for (const service of ['user-service', 'chat-service', 'notification-service']) {
 			mkdirSync(join(directory, 'backend', service));
-			writeFileSync(join(directory, 'backend', service, 'Dockerfile'), images.map(image => `FROM ${image}@${oldDigest}\n`).join(''));
+			writeFileSync(join(directory, 'backend', service, 'Dockerfile'), dockerfile(oldDigest));
 		}
 		mkdirSync(join(directory, 'backend/nginx'));
 		const nginx = 'nginxinc/nginx-unprivileged:stable-alpine-slim';
@@ -31,7 +33,7 @@ for (const scenario of ['valid', 'lookup-fails', 'malformed']) test(`digest refr
 		else assert.notEqual(result.status, 0, 'failed lookup must fail the refresh');
 		const expected = scenario === 'valid' ? newDigest : oldDigest;
 		for (const service of ['user-service', 'chat-service', 'notification-service']) {
-			assert.equal(readFileSync(join(directory, 'backend', service, 'Dockerfile'), 'utf8'), images.map(image => `FROM ${image}@${expected}\n`).join(''));
+			assert.equal(readFileSync(join(directory, 'backend', service, 'Dockerfile'), 'utf8'), dockerfile(expected));
 		}
 		assert.equal(readFileSync(join(directory, 'backend/nginx/Dockerfile'), 'utf8'), `FROM ${nginx}@${expected}\n`);
 	} finally {
