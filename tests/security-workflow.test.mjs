@@ -19,6 +19,11 @@ function step(job, name) {
 	return found;
 }
 
+test('backend deployment verifies the VPS host key before sending credentials', () => {
+	const deploy = step(workflow('deploy.yml').jobs.deploy, 'Deploy owned backend release');
+	assert.match(deploy.with.fingerprint ?? '', /^SHA256:[A-Za-z0-9+/]{43}$/);
+});
+
 test('secret scanning gates builds before dependencies are installed', () => {
 	for (const [file, job] of [
 		['ci-main.yml', 'build'],
