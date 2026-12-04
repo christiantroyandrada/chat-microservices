@@ -24,6 +24,25 @@ test('backend deployment verifies the VPS host key before sending credentials', 
 	assert.match(deploy.with.fingerprint ?? '', /^SHA256:[A-Za-z0-9+/]{43}$/);
 });
 
+test('backend release grants extra token permissions only to jobs that need them', () => {
+	const ci = workflow('ci-main.yml');
+	const audit = workflow('security-audit.yml');
+	const jobPermissions = (config) => Object.fromEntries(
+		Object.entries(config.jobs).filter(([, job]) => job.permissions)
+			.map(([name, job]) => [name, job.permissions])
+	);
+
+	assert.deepEqual(ci.permissions, { contents: 'read' });
+	assert.deepEqual(jobPermissions(ci), {
+		'security-audit': { contents: 'read', 'security-events': 'write' },
+		'docker-build': { contents: 'read', packages: 'write' },
+		deploy: { contents: 'read', packages: 'read' }
+	});
+	assert.deepEqual(audit.permissions, { contents: 'read' });
+	assert.deepEqual(jobPermissions(audit), { 'trivy-scan': { contents: 'read', 'security-events': 'write' } });
+	assert.equal(ci.jobs['security-audit'].secrets, undefined);
+});
+
 test('secret scanning gates builds before dependencies are installed', () => {
 	for (const [file, job] of [
 		['ci-main.yml', 'build'],

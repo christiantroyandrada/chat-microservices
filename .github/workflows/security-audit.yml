@@ -7,10 +7,8 @@ on:
     # Run weekly on Mondays at 9am UTC
     - cron: '0 9 * * 1'
 
-# Workflow permissions (top-level). Required for SARIF upload to the Security tab.
 permissions:
   contents: read
-  security-events: write
 
 jobs:
 
@@ -60,6 +58,9 @@ jobs:
 
   trivy-scan:
     name: Container Image Security Scan
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:

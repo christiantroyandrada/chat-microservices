@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Limit registry writes to image publishing and security report writes to the Trivy audit.
 - Verify the VPS host key before sending backend deployment credentials.
 - Require JSON for sign-in and registration before issuing a session cookie.
 - CI scans Git history and checked-out files for secrets before builds. It stops if Gitleaks finds a secret or cannot finish reading Git history.

@@ -4,11 +4,8 @@ on:
   push:
     branches: [main]
 
-# Permissions for GHCR push and security scanning
 permissions:
   contents: read
-  packages: write
-  security-events: write
 
 env:
   REGISTRY: ghcr.io
@@ -124,9 +121,11 @@ jobs:
   security-audit:
     name: Security Audit
     needs: verify-openapi-contracts
+    permissions:
+      contents: read
+      security-events: write
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/security-audit.yml
-    secrets: inherit
 
   unit-tests:
     name: Unit Tests & Coverage
@@ -147,6 +146,9 @@ jobs:
   docker-build:
     name: Build & Push Docker Images
     needs: [integration-tests, security-audit, relay-tests]
+    permissions:
+      contents: read
+      packages: write
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -325,6 +327,9 @@ jobs:
   deploy:
     name: Deploy to VPS
     needs: docker-build
+    permissions:
+      contents: read
+      packages: read
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/deploy.yml
     with:
