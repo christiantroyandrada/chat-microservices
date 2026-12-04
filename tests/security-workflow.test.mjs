@@ -43,6 +43,18 @@ test('backend release grants extra token permissions only to jobs that need them
 	assert.equal(ci.jobs['security-audit'].secrets, undefined);
 });
 
+test('backend test workflows pass only the three SonarCloud secrets', () => {
+	const names = ['SONAR_TOKEN', 'SONAR_ORGANIZATION', 'SONAR_PROJECT_KEY'];
+	const expected = Object.fromEntries(names.map((name) => [name, '${{ secrets.' + name + ' }}']));
+	const unit = workflow('unit-tests.yml');
+
+	for (const file of ['ci-main.yml', 'ci-feature.yml']) {
+		assert.deepEqual(workflow(file).jobs['unit-tests'].secrets, expected);
+	}
+	assert.deepEqual(Object.keys(unit.on.workflow_call.secrets ?? {}).sort(), [...names].sort());
+	assert.deepEqual(unit.jobs.sonar.secrets, expected);
+});
+
 test('secret scanning gates builds before dependencies are installed', () => {
 	for (const [file, job] of [
 		['ci-main.yml', 'build'],

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Pass only SonarCloud secrets to the backend test workflows.
 - Limit registry writes to image publishing and security report writes to the Trivy audit.
 - Verify the VPS host key before sending backend deployment credentials.
 - Require JSON for sign-in and registration before issuing a session cookie.

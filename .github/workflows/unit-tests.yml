@@ -9,6 +9,14 @@ on:
         required: true
         default: 'false'
         type: string
+    # Only the SonarCloud job uses these. That job can be skipped.
+    secrets:
+      SONAR_TOKEN:
+        required: false
+      SONAR_ORGANIZATION:
+        required: false
+      SONAR_PROJECT_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -106,4 +114,7 @@ jobs:
     name: SonarCloud Scan (reusable)
     needs: merge-and-upload
     uses: ./.github/workflows/sonar.yml
-    secrets: inherit
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
+      SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}

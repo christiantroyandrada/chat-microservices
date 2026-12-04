@@ -134,7 +134,10 @@ jobs:
     uses: ./.github/workflows/unit-tests.yml
     with:
       coverage: 'true'
-    secrets: inherit
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
+      SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
 
   integration-tests:
     name: Integration Tests
