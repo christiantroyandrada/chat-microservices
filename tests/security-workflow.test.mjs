@@ -157,6 +157,7 @@ test('production npm and Trivy scans fail closed while keeping evidence uploads'
 	assert.equal(npmAudit['continue-on-error'], undefined);
 	assert.equal(trivyScan.with['exit-code'], '1');
 	assert.equal(trivyScan.with.severity, 'CRITICAL,HIGH');
+	assert.equal(trivyScan.with['limit-severities-for-sarif'], true);
 	assert.equal(trivyScan['continue-on-error'], undefined);
 	for (const name of ['Upload audit report', 'Upload Trivy report']) {
 		assert.equal(step(
