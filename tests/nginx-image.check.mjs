@@ -147,7 +147,7 @@ server.listen(8080, '127.0.0.1', () => {
   finally { server.close(() => assert.notEqual(spawnSync('sh', ['-c', probe]).status, 0)); }
 });
 `);
-		docker('run', '--rm', '--platform', 'linux/amd64', '--network', 'none', '-v', `${directory}:/fixture:ro`, 'node:22-trixie-slim@sha256:2117f713a417f3aff682ac8f5bc2ebbdf1beed51f36e67ab1e0fd3866b6d2d8f', '/fixture/probe.mjs');
+		docker('run', '--rm', '--platform', 'linux/amd64', '--network', 'none', '-v', `${directory}:/fixture:ro`, 'node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1', '/fixture/probe.mjs');
 	} finally {
 		rmSync(directory, { recursive: true, force: true });
 	}
