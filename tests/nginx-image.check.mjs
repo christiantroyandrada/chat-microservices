@@ -50,7 +50,7 @@ test('gateway remains non-root with development, production TLS and read-only sh
 			containers.push(id);
 			assert.equal(docker('exec', id, 'id', '-u'), '1001');
 			if (fixture.name === 'development') {
-				docker('exec', id, 'apk', 'info', '--exists', 'nginx=1.30.8-r1');
+				docker('exec', id, 'apk', 'info', '--exists', 'nginx>=1.30.9-r0');
 				docker('exec', id, 'apk', 'info', '--exists', 'busybox=1.37.0-r32', 'busybox-binsh=1.37.0-r32', 'ssl_client=1.37.0-r32');
 				docker('exec', id, 'apk', 'info', '--exists', 'zlib=1.4-r0');
 			docker('exec', id, 'apk', 'info', '--exists', 'musl=1.2.6-r3', 'musl-utils=1.2.6-r3');
@@ -147,7 +147,7 @@ server.listen(8080, '127.0.0.1', () => {
   finally { server.close(() => assert.notEqual(spawnSync('sh', ['-c', probe]).status, 0)); }
 });
 `);
-		docker('run', '--rm', '--platform', 'linux/amd64', '--network', 'none', '-v', `${directory}:/fixture:ro`, 'node:22-trixie-slim@sha256:2117f713a417f3aff682ac8f5bc2ebbdf1beed51f36e67ab1e0fd3866b6d2d8f', '/fixture/probe.mjs');
+		docker('run', '--rm', '--platform', 'linux/amd64', '--network', 'none', '-v', `${directory}:/fixture:ro`, 'node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1', '/fixture/probe.mjs');
 	} finally {
 		rmSync(directory, { recursive: true, force: true });
 	}

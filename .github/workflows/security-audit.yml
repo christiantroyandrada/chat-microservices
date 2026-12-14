@@ -97,6 +97,7 @@ jobs:
           output: 'trivy-results-${{ matrix.service }}.sarif'
           exit-code: '1'
           severity: 'CRITICAL,HIGH'
+          limit-severities-for-sarif: true
           ignore-unfixed: true
 
       - name: Upload Trivy results to GitHub Security tab

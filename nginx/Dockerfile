@@ -28,7 +28,8 @@ ARG NGINX_ENV=development
 USER root
 
 # Keep the gateway and Alpine runtime packages on their verified security fixes.
-RUN apk add --no-cache --upgrade nginx=1.30.8-r1 zlib=1.4-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 \
+# Allow newer nginx packages from the Alpine release when the mirror retires this revision.
+RUN apk add --no-cache --upgrade 'nginx>=1.30.9-r0' zlib=1.4-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 \
     busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
 
 # Preserve the VPS bind mount and give UID 1001 access to both NGINX runtime directories.

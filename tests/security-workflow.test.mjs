@@ -157,6 +157,7 @@ test('production npm and Trivy scans fail closed while keeping evidence uploads'
 	assert.equal(npmAudit['continue-on-error'], undefined);
 	assert.equal(trivyScan.with['exit-code'], '1');
 	assert.equal(trivyScan.with.severity, 'CRITICAL,HIGH');
+	assert.equal(trivyScan.with['limit-severities-for-sarif'], true);
 	assert.equal(trivyScan['continue-on-error'], undefined);
 	for (const name of ['Upload audit report', 'Upload Trivy report']) {
 		assert.equal(step(
@@ -192,7 +193,7 @@ test('image publication waits for integration tests and the security audit', () 
 	assert.ok(dependencies.includes('security-audit'));
 	assert.ok(dependencies.includes('relay-tests'));
 	const relayTests = ci.jobs['relay-tests'];
-	assert.match(step(relayTests, 'Use Go 1.27.4').uses, /^actions\/setup-go@[a-f0-9]{40}$/);
+	assert.match(step(relayTests, 'Use Go 1.27.5').uses, /^actions\/setup-go@[a-f0-9]{40}$/);
 	assert.equal(step(relayTests, 'Verify Go relay')['working-directory'], 'websocket-service');
 	assert.match(step(relayTests, 'Verify Go relay').run, /go test -race \.\/\.\.\./);
 	assert.match(step(relayTests, 'Verify Go relay').run, /go vet \.\/\.\.\./);
